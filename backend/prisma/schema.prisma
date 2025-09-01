@@ -1,0 +1,93 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  DONOR
+  NGO
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+  LOCKED
+  DELETED
+}
+
+model User {
+  id                    String          @id @default(cuid()) @db.VarChar(24)
+
+  // Identity
+
+  username              String          @db.VarChar(32)
+  usernameLower         String          @db.VarChar(32)
+  email                 String          @db.VarChar(254)
+  emailLower            String          @db.VarChar(254)
+  phone                 String?         @db.VarChar(20)
+
+  // Authentication
+
+  passwordHash          String          @db.VarChar(255)
+  passwordChangedAt     DateTime?
+  twoFactorEnabled      Boolean         @default(false)
+  twoFactorSecret       String?         @db.VarChar(255)
+  failedLoginAttempts   Int             @default(0)
+  lockedUntil           DateTime?
+
+  // Verification
+
+  emailVerifiedAt       DateTime?
+  phoneVerifiedAt       DateTime?
+
+  // Profile
+
+  fullName              String?         @db.VarChar(100)
+  avatarUrl             String?         @db.VarChar(512)
+
+  // Address & misc
+
+  address               Json?
+  meta                  Json?
+
+  // Status & role
+
+  role                  UserRole        @default(DONOR)
+  status                UserStatus      @default(PENDING)
+
+  // Auditing
+
+  lastLoginAt           DateTime?
+  lastActiveAt          DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  deletedAt             DateTime?
+
+  // organization
+
+  organizationId        String?         @db.VarChar(24)
+  organization          organization?   @relation(fields: [organizationId], refrences: [id])
+
+  // unique & indexes
+
+  @@unique([usernameLower], map: "uq_user_usernamelower")
+  @@unique([emailLower], map: "uq_user_emaillower")
+  @@index([phone], map: "ix_user_phone")
+  @@index([role], map: "ix_user_role")
+  @@index([status], map: "ix_user_status")
+  @@index([createdAt], map: "ix_user_createdat")
+  @@index([deletedAt], map: "ix_user_deletedat")
+}
