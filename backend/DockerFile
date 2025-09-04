@@ -18,7 +18,7 @@ RUN npx prisma generate
 COPY . .
 
 # Build TypeScript (only useful in prod)
-RUN npm run build
+# RUN npm run build
 
 # Expose API port
 EXPOSE 5000

@@ -6,7 +6,7 @@
 
 generator client {
   provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
+  // output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -28,15 +28,30 @@ enum UserStatus {
   DELETED
 }
 
+enum DonationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum DeliveryStatus {
+  PENDING
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+}
+
 model User {
   id                    String          @id @default(cuid()) @db.VarChar(24)
 
   // Identity
 
   username              String          @db.VarChar(32)
-  usernameLower         String          @db.VarChar(32)
+  usernameLower         String          @db.VarChar(32) @default("")
   email                 String          @db.VarChar(254)
-  emailLower            String          @db.VarChar(254)
+  emailLower            String          @db.VarChar(254) @default("")
   phone                 String?         @db.VarChar(20)
 
   // Authentication
@@ -79,7 +94,11 @@ model User {
   // organization
 
   organizationId        String?         @db.VarChar(24)
-  organization          organization?   @relation(fields: [organizationId], refrences: [id])
+  organization          Organization?   @relation(fields: [organizationId], references: [id])
+  donations             Donation[]      @relation("UserDonations")
+  deliveries            Delivery[]      @relation("DeliveryAssigned")
+  notifications         Notification[]
+  auditLogs             AuditLog[]
 
   // unique & indexes
 
@@ -90,4 +109,136 @@ model User {
   @@index([status], map: "ix_user_status")
   @@index([createdAt], map: "ix_user_createdat")
   @@index([deletedAt], map: "ix_user_deletedat")
+}
+
+model Organization {
+  id                    String          @id @default(cuid()) @db.VarChar(24)
+  name                  String          @db.VarChar(100)
+  type                  String?         @db.VarChar(50)
+  address               Json?
+  meta                  Json?
+
+  users                 User[]
+  ngos                  NGO[]
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  deletedAt             DateTime?
+
+  @@index([name], map: "ix_org_name")
+  @@index([createdAt], map: "ix_org_createdat")
+  @@index([deletedAt], map: "ix_org_deletedat")
+}
+
+model NGO {
+  id                    String          @id @default(cuid()) @db.VarChar(24)
+  name                  String          @db.VarChar(100)
+  email                 String          @db.VarChar(254) @unique
+  phone                 String?         @db.VarChar(20)
+  address               Json?
+  meta                  Json?
+
+  organizationId        String?         @db.VarChar(24)
+  organization          Organization?   @relation(fields: [organizationId], references: [id])
+
+  donations             Donation[]      @relation("NGODonations")
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  deletedAt             DateTime?
+
+  @@index([name], map: "ix_ngo_name")
+  @@index([createdAt], map: "ix_ngo_createdat")
+  @@index([deletedAt], map: "ix_ngo_deletedat")
+}
+
+model Donation {
+  id                    String          @id @default(cuid()) @db.VarChar(24)
+  donorId               String          @db.VarChar(24)
+  donor                 User            @relation("UserDonations", fields: [donorId], references: [id])
+
+  ngoId                 String?         @db.VarChar(24)
+  ngo                   NGO?            @relation("NGODonations", fields: [ngoId], references: [id])
+
+  foods                 Food[]          @relation("DonationFoods")
+  deliveries            Delivery[]      @relation("DonationDeliveries")
+
+  status                DonationStatus  @default(PENDING)
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  deletedAt             DateTime?
+
+  @@index([status], map: "ix_donation_status")
+  @@index([createdAt], map: "ix_donation_createdat")
+  @@index([deletedAt], map: "ix_donation_deletedat")
+}
+
+model Food {
+  id                    String          @id @default(cuid()) @db.VarChar(24)
+  name                  String          @db.VarChar(100)
+  description           String?         @db.VarChar(500)
+  quantity              Int
+  unit                  String          @db.VarChar(20)
+  expiryDate            DateTime?
+
+  donationId            String          @db.VarChar(24)
+  donation              Donation        @relation("DonationFoods", fields: [donationId], references: [id], onDelete: Cascade)
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  deletedAt             DateTime?
+
+  @@index([name], map: "ix_food_name")
+  @@index([expiryDate], map: "ix_food_expirydate")
+  @@index([deletedAt], map: "ix_food_deletedat")
+}
+
+model Delivery {
+  id                    String          @id @default(cuid()) @db.VarChar(24)
+  donationId            String          @db.VarChar(24)
+  donation              Donation        @relation("DonationDeliveries", fields: [donationId], references: [id], onDelete: Cascade)
+
+  assignedToId          String?         @db.VarChar(24)
+  assignedTo            User?           @relation("DeliveryAssigned", fields: [assignedToId], references: [id])
+
+  status                DeliveryStatus  @default(PENDING)
+  deliveredAt           DateTime?
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  deletedAt             DateTime?
+
+  @@index([status], map: "ix_delivery_status")
+  @@index([createdAt], map: "ix_delivery_createdat")
+  @@index([deletedAt], map: "ix_delivery_deletedat")
+}
+
+model Notification {
+  id                    String          @id @default(cuid()) @db.VarChar(24)
+  userId                String          @db.VarChar(24)
+  user                  User            @relation(fields: [userId], references: [id])
+
+  message               String          @db.VarChar(500)
+  read                  Boolean         @default(false)
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([userId], map: "ix_notification_userid")
+  @@index([createdAt], map: "ix_notification_createdat")
+}
+
+model AuditLog {
+  id                     String         @id @default(cuid()) @db.VarChar(24)
+  userId                 String?        @db.VarChar(24)
+  user                   User?          @relation(fields: [userId], references: [id])
+
+  action                String          @db.VarChar(100)
+  meta                  Json?
+
+  createdAt             DateTime        @default(now())
+
+  @@index([userId], map: "ix_auditlog_userid")
+  @@index([createdAt], map: "ix_auditlog_createdat")
 }
