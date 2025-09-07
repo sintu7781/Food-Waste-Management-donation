@@ -19,12 +19,19 @@ app.use(cookieParser());
 
 app.use(morgan("dev"));
 
-app.get("/health", (_req, res) => {
-  res.json({
-    status: "ok",
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "healthy",
     message: "Food Waste Management API is healthy 🚀",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || "development",
   });
 });
+
+import authRoute from "./routes/auth.route";
+
+app.use("/api/auth", authRoute);
 
 app.use(errorHandler);
 

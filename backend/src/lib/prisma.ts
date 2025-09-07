@@ -1,4 +1,6 @@
 import { PrismaClient, Prisma } from "@prisma/client";
+import { SoftDeleteModel, SoftDeleteOperations } from "../types/prisma";
+import { UserValidationService } from "../services/user-validation.service";
 
 export const prisma = new PrismaClient({
   log:
@@ -18,6 +20,17 @@ type PrismaArgsMap = {
     delete: Prisma.UserDeleteArgs;
     deleteMany: Prisma.UserDeleteManyArgs;
     whereUnique: Prisma.UserWhereUniqueInput;
+  };
+  RefreshToken: {
+    findUnique: Prisma.RefreshTokenFindUniqueArgs;
+    findMany: Prisma.RefreshTokenFindManyArgs;
+    findFirst: Prisma.RefreshTokenFindFirstArgs;
+    create: Prisma.RefreshTokenCreateArgs;
+    update: Prisma.RefreshTokenUpdateArgs;
+    updateMany: Prisma.RefreshTokenUpdateManyArgs;
+    delete: Prisma.RefreshTokenDeleteArgs;
+    deleteMany: Prisma.RefreshTokenDeleteManyArgs;
+    whereUnique: Prisma.RefreshTokenWhereUniqueInput;
   };
   Donation: {
     findUnique: Prisma.DonationFindUniqueArgs;
@@ -98,104 +111,164 @@ type PrismaArgsMap = {
   };
 };
 
-type SoftDeleteModels = Extract<
-  keyof PrismaArgsMap,
-  "User" | "Donation" | "Food" | "NGO" | "Organization" | "Delivery"
->;
-
-type SoftDeleteArgs<T extends SoftDeleteModels> = PrismaArgsMap[T];
-
-function normalizeUserData(data: any) {
-  if (typeof data.username === "string") {
-    data.usernameLower = data.username.trim().toLowerCase();
-  } else if (data.username && typeof data.username.set === "string") {
-    data.usernameLower = data.username.set.trim().toLowerCase();
-  }
-  if (typeof data.email === "string") {
-    data.emailLower = data.email.trim().toLowerCase();
-  } else if (data.email && typeof data.email.set === "string") {
-    data.emailLower = data.email.set.trim().toLowerCase();
+function normalizeUserData(data: any, isCreate: boolean = false): void {
+  try {
+    UserValidationService.validateAndTruncateAllFields(data);
+  } catch (error: any) {
+    console.error("User data normalization failed:", error, "Data:", data);
+    throw new Error(`User validation failed: ${error.message}`);
   }
 }
 
-function extendSoftDelete<T extends SoftDeleteModels>(model: T) {
-  type Args = SoftDeleteArgs<T>;
-  const m = (prisma as any)[model.toLowerCase()];
+function extendSoftDelete<T extends SoftDeleteModel>(
+  model: T
+): SoftDeleteOperations<any> {
+  type Args = PrismaArgsMap[T];
+  const prismaModel = (prisma as any)[model.toLowerCase()];
 
   return {
     async findMany(args: Args["findMany"] = {} as any) {
       args.where = { ...(args.where ?? {}), deletedAt: null };
-      return m.findMany(args);
+      return prismaModel.findMany(args);
     },
 
     async findFirst(args: Args["findFirst"] = {} as any) {
       args.where = { ...(args.where ?? {}), deletedAt: null };
-      return m.findFirst(args);
+      return prismaModel.findFirst(args);
     },
+
     async findUnique(
       args: Args["findUnique"] & { meta?: { includeDeleted?: boolean } }
     ) {
       if (!args.meta?.includeDeleted) {
         args.where = { deletedAt: null, ...(args.where ?? {}) };
       }
-      return m.findUnique(args);
+      return prismaModel.findUnique(args);
     },
+
     async delete(args: Args["delete"]) {
-      return m.update({ where: args.where, data: { deletedAt: new Date() } });
-    },
-    async deleteMany(args: Args["deleteMany"]) {
-      return m.updateMany({
+      return prismaModel.update({
         where: args.where,
         data: { deletedAt: new Date() },
       });
     },
-    async update(args: Args["update"]) {
-      const existing = await m.findUnique({ where: args.where });
-      if (existing?.deletedAt)
-        throw new Error(`Cannot update a soft-deleted ${model}`);
 
-      if (model === "User") normalizeUserData(args.data);
-      return m.update(args);
+    async deleteMany(args: Args["deleteMany"]) {
+      return prismaModel.updateMany({
+        where: args.where,
+        data: { deletedAt: new Date() },
+      });
     },
+
+    async update(args: Args["update"]) {
+      // Check if the record is soft-deleted
+      const existing = await prismaModel.findUnique({
+        where: args.where,
+        select: { deletedAt: true },
+      });
+
+      if (existing?.deletedAt) {
+        throw new Error(`Cannot update a soft-deleted ${model}`);
+      }
+
+      if (model === "User") {
+        normalizeUserData(args.data, false);
+      }
+
+      return prismaModel.update(args);
+    },
+
     async updateMany(args: Args["updateMany"]) {
       args.where = { deletedAt: null, ...(args.where ?? {}) };
-      return m.updateMany(args);
+      return prismaModel.updateMany(args);
     },
+
     deleteHard(args: Args["delete"]) {
-      return m.delete(args);
+      return prismaModel.delete(args);
     },
+
     deleteManyHard(args: Args["deleteMany"]) {
-      return m.deleteMany(args);
+      return prismaModel.deleteMany(args);
     },
+
     restore(where: Args["whereUnique"]) {
-      return m.update({ where, data: { deletedAt: null } });
+      return prismaModel.update({
+        where,
+        data: { deletedAt: null },
+      });
     },
+
     findUniqueWithDeleted(args: Args["findUnique"]) {
-      return m.findUnique(args);
+      return prismaModel.findUnique(args);
     },
-    create(args: Args["create"]) {
+
+    async create(args: Args["create"]) {
       if (model === "User") {
-        normalizeUserData(args.data);
+        normalizeUserData(args.data, true);
+
         if ((args.data as any).deletedAt) {
           throw new Error("Cannot set deletedAt when creating a new User");
         }
       }
-      return m.create(args);
+
+      try {
+        return await prismaModel.create(args);
+      } catch (error: any) {
+        console.error(`❌ Error creating ${model}:`, {
+          model,
+          data: JSON.stringify(
+            args.data,
+            (key, value) => {
+              if (typeof value === "string" && value.length > 50) {
+                return `${value.substring(0, 50)}... (length: ${value.length})`;
+              }
+              return value;
+            },
+            2
+          ),
+          error: error.message,
+          stack: error.stack,
+        });
+
+        if (error.message.includes("too long for the column")) {
+          Object.entries(args.data).forEach(([key, value]) => {
+            if (typeof value === "string") {
+              console.log(
+                `Field ${key}: length ${value.length}, value: ${value.substring(
+                  0,
+                  100
+                )}...`
+              );
+            }
+          });
+        }
+
+        throw error;
+      }
     },
   };
 }
 
 export const db = {
   ...prisma,
+
   model: {
     user: extendSoftDelete("User"),
+    refreshToken: prisma.refreshToken,
     donation: extendSoftDelete("Donation"),
     food: extendSoftDelete("Food"),
     ngo: extendSoftDelete("NGO"),
     organization: extendSoftDelete("Organization"),
     delivery: extendSoftDelete("Delivery"),
-
     notification: prisma.notification,
     auditLog: prisma.auditLog,
   },
+
+  $transaction: prisma.$transaction,
+  $connect: prisma.$connect,
+  $disconnect: prisma.$disconnect,
+  $executeRaw: prisma.$executeRaw,
+  $queryRaw: prisma.$queryRaw,
 };
+
+export default prisma;

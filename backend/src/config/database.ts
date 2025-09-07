@@ -1,4 +1,3 @@
-// src/config/database.ts
 import { prisma } from "../lib/prisma";
 import logger from "../utils/logger";
 

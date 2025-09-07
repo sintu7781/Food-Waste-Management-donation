@@ -43,7 +43,7 @@ export const loginSchema = z.object({
       .regex(/^[a-zA-Z0-9_]+$/),
   ]),
 
-  password: z.string().min(8).max(128),
+  password: z.string().min(6).max(128),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

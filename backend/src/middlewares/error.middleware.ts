@@ -17,14 +17,18 @@ const errorHandler = (
     stack: err.stack,
     path: req.originalUrl,
     method: req.method,
-    body: req.body,
+    body: process.env.NODE_ENV === "development" ? req.body : "[HIDDEN]",
   });
 
   return res.status(statusCode).json(
-    new ApiResponse(statusCode, message, {
-      errors,
-      ...(process.env.NODE_ENV === "development" && { stack: err.stack }), // show stack only in dev
-    })
+    new ApiResponse(
+      statusCode,
+      {
+        errors,
+        ...(process.env.NODE_ENV === "development" && { stack: err.stack }),
+      },
+      message
+    )
   );
 };
 
