@@ -304,4 +304,4 @@ const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
     );
 });
 
-export { register, login, logout, refreshAcc
+export { register, login, logout, refreshAccessToken };
