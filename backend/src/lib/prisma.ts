@@ -20,6 +20,9 @@ type PrismaArgsMap = {
     delete: Prisma.UserDeleteArgs;
     deleteMany: Prisma.UserDeleteManyArgs;
     whereUnique: Prisma.UserWhereUniqueInput;
+    aggregate: Prisma.UserAggregateArgs;
+    groupBy: Prisma.UserGroupByArgs;
+    count: Prisma.UserCountArgs;
   };
   RefreshToken: {
     findUnique: Prisma.RefreshTokenFindUniqueArgs;
@@ -31,6 +34,9 @@ type PrismaArgsMap = {
     delete: Prisma.RefreshTokenDeleteArgs;
     deleteMany: Prisma.RefreshTokenDeleteManyArgs;
     whereUnique: Prisma.RefreshTokenWhereUniqueInput;
+    aggregate: Prisma.RefreshTokenAggregateArgs;
+    groupBy: Prisma.RefreshTokenGroupByArgs;
+    count: Prisma.RefreshTokenCountArgs;
   };
   Donation: {
     findUnique: Prisma.DonationFindUniqueArgs;
@@ -42,6 +48,9 @@ type PrismaArgsMap = {
     delete: Prisma.DonationDeleteArgs;
     deleteMany: Prisma.DonationDeleteManyArgs;
     whereUnique: Prisma.DonationWhereUniqueInput;
+    aggregate: Prisma.DonationAggregateArgs;
+    groupBy: Prisma.DonationGroupByArgs;
+    count: Prisma.DonationCountArgs;
   };
   Food: {
     findUnique: Prisma.FoodFindUniqueArgs;
@@ -53,6 +62,9 @@ type PrismaArgsMap = {
     delete: Prisma.FoodDeleteArgs;
     deleteMany: Prisma.FoodDeleteManyArgs;
     whereUnique: Prisma.FoodWhereUniqueInput;
+    aggregate: Prisma.FoodAggregateArgs;
+    groupBy: Prisma.FoodGroupByArgs;
+    count: Prisma.FoodCountArgs;
   };
   NGO: {
     findUnique: Prisma.NGOFindUniqueArgs;
@@ -64,6 +76,9 @@ type PrismaArgsMap = {
     delete: Prisma.NGODeleteArgs;
     deleteMany: Prisma.NGODeleteManyArgs;
     whereUnique: Prisma.NGOWhereUniqueInput;
+    aggregate: Prisma.NGOAggregateArgs;
+    groupBy: Prisma.NGOGroupByArgs;
+    count: Prisma.NGOCountArgs;
   };
   Organization: {
     findUnique: Prisma.OrganizationFindUniqueArgs;
@@ -75,6 +90,9 @@ type PrismaArgsMap = {
     delete: Prisma.OrganizationDeleteArgs;
     deleteMany: Prisma.OrganizationDeleteManyArgs;
     whereUnique: Prisma.OrganizationWhereUniqueInput;
+    aggregate: Prisma.OrganizationAggregateArgs;
+    groupBy: Prisma.OrganizationGroupByArgs;
+    count: Prisma.OrganizationCountArgs;
   };
   Delivery: {
     findUnique: Prisma.DeliveryFindUniqueArgs;
@@ -86,6 +104,9 @@ type PrismaArgsMap = {
     delete: Prisma.DeliveryDeleteArgs;
     deleteMany: Prisma.DeliveryDeleteManyArgs;
     whereUnique: Prisma.DeliveryWhereUniqueInput;
+    aggregate: Prisma.DeliveryAggregateArgs;
+    groupBy: Prisma.DeliveryGroupByArgs;
+    count: Prisma.DeliveryCountArgs;
   };
   Notification: {
     findUnique: Prisma.NotificationFindUniqueArgs;
@@ -97,6 +118,9 @@ type PrismaArgsMap = {
     delete: Prisma.NotificationDeleteArgs;
     deleteMany: Prisma.NotificationDeleteManyArgs;
     whereUnique: Prisma.NotificationWhereUniqueInput;
+    aggregate: Prisma.NotificationAggregateArgs;
+    groupBy: Prisma.NotificationGroupByArgs;
+    count: Prisma.NotificationCountArgs;
   };
   AuditLog: {
     findUnique: Prisma.AuditLogFindUniqueArgs;
@@ -108,6 +132,9 @@ type PrismaArgsMap = {
     delete: Prisma.AuditLogDeleteArgs;
     deleteMany: Prisma.AuditLogDeleteManyArgs;
     whereUnique: Prisma.AuditLogWhereUniqueInput;
+    aggregate: Prisma.AuditLogAggregateArgs;
+    groupBy: Prisma.AuditLogGroupByArgs;
+    count: Prisma.AuditLogCountArgs;
   };
 };
 
@@ -127,13 +154,25 @@ function extendSoftDelete<T extends SoftDeleteModel>(
   const prismaModel = (prisma as any)[model.toLowerCase()];
 
   return {
-    async findMany(args: Args["findMany"] = {} as any) {
-      args.where = { ...(args.where ?? {}), deletedAt: null };
+    async findMany(
+      args: Args["findMany"] & {
+        meta?: { includeDeleted?: boolean };
+      } = {} as any
+    ) {
+      if (!args.meta?.includeDeleted) {
+        args.where = { ...(args.where ?? {}), deletedAt: null };
+      }
       return prismaModel.findMany(args);
     },
 
-    async findFirst(args: Args["findFirst"] = {} as any) {
-      args.where = { ...(args.where ?? {}), deletedAt: null };
+    async findFirst(
+      args: Args["findFirst"] & {
+        meta?: { includeDeleted?: boolean };
+      } = {} as any
+    ) {
+      if (!args.meta?.includeDeleted) {
+        args.where = { ...(args.where ?? {}), deletedAt: null };
+      }
       return prismaModel.findFirst(args);
     },
 
@@ -141,15 +180,67 @@ function extendSoftDelete<T extends SoftDeleteModel>(
       args: Args["findUnique"] & { meta?: { includeDeleted?: boolean } }
     ) {
       if (!args.meta?.includeDeleted) {
-        args.where = { deletedAt: null, ...(args.where ?? {}) };
+        args.where = { ...(args.where ?? {}), deletedAt: null };
       }
       return prismaModel.findUnique(args);
     },
 
+    async aggregate(
+      args: Args["aggregate"] & { meta?: { includeDeleted?: boolean } }
+    ) {
+      if (!args.meta?.includeDeleted) {
+        if (!args.where) {
+          args.where = { deletedAt: null };
+        } else {
+          args.where = { ...args.where, deletedAt: null };
+        }
+      }
+      return prismaModel.aggregate(args);
+    },
+
+    async count(
+      args:
+        | (Args["count"] & { meta?: { includeDeleted?: boolean } })
+        | undefined = undefined
+    ) {
+      const { meta, ...prismaArgs } = args as {
+        meta?: { includeDeleted?: boolean };
+        where?: any;
+      };
+
+      if (!meta?.includeDeleted) {
+        if (!prismaArgs.where) {
+          prismaArgs.where = { deletedAt: null };
+        } else {
+          prismaArgs.where = { ...prismaArgs.where, deletedAt: null };
+        }
+      }
+
+      return prismaModel.count(prismaArgs);
+    },
+
+    async groupBy(args: any & { meta?: { includeDeleted?: boolean } }) {
+      if (!args.meta?.includeDeleted) {
+        if (!args.where) {
+          args.where = { deletedAt: null };
+        } else {
+          args.where = { ...args.where, deletedAt: null };
+        }
+      }
+      return prismaModel.groupBy(args);
+    },
+
     async delete(args: Args["delete"]) {
+      const scheduledDeleteAt = new Date();
+      scheduledDeleteAt.setDate(scheduledDeleteAt.getDate() + 30);
+
       return prismaModel.update({
         where: args.where,
-        data: { deletedAt: new Date() },
+        data: {
+          deletedAt: new Date(),
+          scheduledDeleteAt,
+          status: "DELETED",
+        },
       });
     },
 
@@ -161,7 +252,6 @@ function extendSoftDelete<T extends SoftDeleteModel>(
     },
 
     async update(args: Args["update"]) {
-      // Check if the record is soft-deleted
       const existing = await prismaModel.findUnique({
         where: args.where,
         select: { deletedAt: true },
@@ -194,12 +284,39 @@ function extendSoftDelete<T extends SoftDeleteModel>(
     restore(where: Args["whereUnique"]) {
       return prismaModel.update({
         where,
-        data: { deletedAt: null },
+        data: {
+          deletedAt: null,
+          scheduledDeleteAt: null,
+          restoredAt: new Date(),
+          status: "ACTIVE",
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+        select: {
+          publicId: true,
+          username: true,
+          email: true,
+          fullName: true,
+          avatarUrl: true,
+          role: true,
+          status: true,
+          restoredAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       });
     },
 
     findUniqueWithDeleted(args: Args["findUnique"]) {
       return prismaModel.findUnique(args);
+    },
+
+    findFirstWithDeleted(args: Args["findFirst"]) {
+      return prismaModel.findFirst(args);
+    },
+
+    findManyWithDeleted(args: Args["findMany"]) {
+      return prismaModel.findMany(args);
     },
 
     async create(args: Args["create"]) {

@@ -43,9 +43,15 @@ export const loginSchema = z.object({
       .regex(/^[a-zA-Z0-9_]+$/),
   ]),
 
-  password: z.string().min(6).max(128),
+  password: z.string().min(8).max(128),
+});
+
+export const restoreAccountSchema = z.object({
+  emailOrUsername: z.string().min(1, "Email or username is required"),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export type RestoreAccountInput = z.infer<typeof restoreAccountSchema>;

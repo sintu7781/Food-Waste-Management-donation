@@ -11,7 +11,7 @@ import crypto from "crypto";
 
 const options = {
   httpOnly: true,
-  secure: env.nodeEnv === "production",
+  secure: env.nodeEnv === "devlopment",
   samesite: "strict",
   path: "/api/auth/refresh",
   maxAge: 30 * 24 * 60 * 60 * 1000,
@@ -229,6 +229,21 @@ const logout = asyncHandler(async (req: Request, res: Response) => {
     .json(new ApiResponse(200, {}, "Logged out successfully"));
 });
 
+const logoutAllDevices = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new ApiError(401, "Not authenticated");
+  }
+
+  await db.model.refreshToken.deleteMany({
+    where: { userId: req.user.id },
+  });
+
+  return res
+    .status(200)
+    .clearCookie("refreshToken", options)
+    .json(new ApiResponse(200, {}, "Logged out from all devices successfully"));
+});
+
 const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
   const oldToken = req.cookies.refreshToken;
 
@@ -267,7 +282,9 @@ const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
   }
 
   if (stored.expiresAt < new Date()) {
-    await db.model.refreshToken.delete({ where: { tokenId: stored.tokenId } });
+    await db.model.refreshToken.delete({
+      where: { tokenId: stored.tokenId },
+    });
     throw new ApiError(403, "Refresh token expired");
   }
 
@@ -304,4 +321,4 @@ const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
     );
 });
 
-export { register, login, logout, refreshAccessToken };
+export { register, login, logout, logoutAllDevices, refreshAccessToken };
