@@ -4,6 +4,12 @@ import { connectDB, disconnectDB } from "./config/database";
 import env from "./config/env";
 import logger from "./utils/logger";
 import { UserCleanupService } from "./services/user-cleanup.service";
+import { emailService } from "./services/email.service";
+
+// Import and register user events
+import "./events/userEvents"; // This registers all event listeners
+import { checkEventSystemHealth } from "./events/userEvents";
+import { userEvents } from "./utils/eventEmitter";
 
 const server = http.createServer(app);
 const PORT = env.port || 3000;
@@ -14,10 +20,27 @@ async function startServer() {
   try {
     logger.info("🚀 Starting server initialization...");
 
+    const eventHealth = checkEventSystemHealth();
+    if (!eventHealth.healthy) {
+      logger.warn(
+        "⚠️ Some event listeners are not registered:",
+        eventHealth.customEvents
+      );
+    } else {
+      logger.info("✅ All event listeners registered successfully");
+    }
+
+    logger.info("📋 Built-in event listeners:", eventHealth.builtInEvents);
+
+    const events = userEvents.eventNames();
+    logger.info("📋 Registered events:", events);
+
+    await emailService.verifyConnection();
+    logger.info("✅ Email service connected successfully");
+
     await connectDB();
     logger.info("✅ Database connected successfully");
 
-    
     await new Promise<void>((resolve, reject) => {
       server.listen(PORT, "0.0.0.0", () => {
         logger.info(`🌐 Server running at http://localhost:${PORT}`);
@@ -58,6 +81,9 @@ async function gracefulShutdown(exitCode: number = 0) {
         logger.warn("⚠️ Cleanup service stop failed:", error);
       }
     }
+
+    logger.info("⏳ Closing email service...");
+    await emailService.close();
 
     logger.info("⏳ Closing database connections...");
     await disconnectDB();
@@ -109,21 +135,7 @@ function setupProcessHandlers() {
   });
 }
 
-app.get("/health", (req, res) => {
-  if (isShuttingDown) {
-    return res.status(503).json({
-      status: "shutting_down",
-      timestamp: new Date().toISOString(),
-    });
-  }
-
-  res.json({
-    status: "healthy",
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    memory: process.memoryUsage(),
-  });
-});
+// Health check endpoint is already in app.ts, so we don't need it here again
 
 setupProcessHandlers();
 

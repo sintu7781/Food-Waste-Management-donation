@@ -50,6 +50,10 @@ export const restoreAccountSchema = z.object({
   emailOrUsername: z.string().min(1, "Email or username is required"),
 });
 
+export const forgetPasswordSchema = z.object({
+  emailOrUsername: z.email("Invalid email address").trim().toLowerCase(),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export type LoginInput = z.infer<typeof loginSchema>;

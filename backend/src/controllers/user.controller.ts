@@ -268,6 +268,8 @@ const updateAccountDetails = asyncHandler(
   }
 );
 
+const changePassword = asyncHandler(async (req: Request, rers: Response) => {});
+
 const deleteUser = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.id;
 

@@ -1,0 +1,84 @@
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Your Two-Factor Authentication Code</title>
+    <style>
+      body { font-family: Arial, sans-serif; line-height: 1.6; color: #333;
+      margin: 0; padding: 0; } .container { max-width: 600px; margin: 0 auto;
+      padding: 20px; } .header { background: linear-gradient(135deg, #6610f2,
+      #4d08b8); color: white; padding: 30px; text-align: center; border-radius:
+      10px 10px 0 0; } .content { background: #f9f9f9; padding: 30px;
+      border-radius: 0 0 10px 10px; } .footer { background: #333; color: white;
+      padding: 20px; text-align: center; font-size: 12px; margin-top: 20px;
+      border-radius: 0 0 10px 10px; } .code-container { text-align: center;
+      margin: 30px 0; } .verification-code { font-size: 32px; font-weight: bold;
+      letter-spacing: 8px; background: white; padding: 20px; border: 2px dashed
+      #6610f2; border-radius: 10px; display: inline-block; color: #6610f2; }
+      .urgent { color: #dc3545; font-weight: bold; } .warning { background:
+      #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 5px;
+      margin: 20px 0; color: #856404; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>Two-Factor Authentication Code</h1>
+        <p>Use this code to complete your login</p>
+      </div>
+
+      <div class="content">
+        <h2 style="text-align: center;">Hello {{name}},</h2>
+        <p style="text-align: center;">Here is your verification code for
+          {{appName}}:</p>
+
+        <div class="code-container">
+          <div class="verification-code">{{code}}</div>
+        </div>
+
+        <div class="warning">
+          <strong>⏰ Code Expires Soon</strong>
+          <p>This verification code will expire in
+            <span class="urgent">{{expiryTime}}</span>. Please use it
+            immediately.</p>
+        </div>
+
+        <div
+          style="background: #e3f2fd; padding: 15px; border-radius: 5px; margin: 20px 0;"
+        >
+          <h4 style="color: #1976d2; margin: 0 0 10px 0;">📋 How to Use:</h4>
+          <ol style="margin: 0; color: #666;">
+            <li>Return to your login screen</li>
+            <li>Enter the verification code above</li>
+            <li>Complete your authentication</li>
+          </ol>
+        </div>
+
+        <div class="warning">
+          <strong>🔒 Security Notice</strong>
+          <p>Never share this code with anyone.
+            {{appName}}
+            support will never ask for your verification code.</p>
+        </div>
+
+        <div
+          style="background: #f8f9fa; padding: 15px; border-radius: 5px; margin: 20px 0;"
+        >
+          <p style="margin: 0; color: #666; font-size: 14px;">
+            <strong>Didn't request this code?</strong><br />
+            If you didn't attempt to log in, please contact our support team
+            immediately at
+            <a href="mailto:{{supportEmail}}">{{supportEmail}}</a>
+            to secure your account.
+          </p>
+        </div>
+      </div>
+
+      <div class="footer">
+        <p>© {{currentYear}} {{appName}}. All rights reserved.</p>
+        <p>This is an automated security message, please do not reply to this
+          email.</p>
+      </div>
+    </div>
+  </body>
+</html>

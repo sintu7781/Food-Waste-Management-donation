@@ -34,8 +34,10 @@ model User {
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
   deletedAt             DateTime?
-  scheduledDeleteAt      DateTime?
+  scheduledDeleteAt     DateTime?
   restoredAt            DateTime?
+  passwordResetToken    String?         @db.VarChar(64)
+  passwordResetExpires  DateTime?
   organizationId        String?         @db.Uuid
   auditLogs             AuditLog[]
   deliveries            Delivery[]      @relation("DeliveryAssigned")
@@ -51,6 +53,8 @@ model User {
   @@index([deletedAt], map: "ix_user_deletedat")
   @@index([scheduledDeleteAt], map: "ix_user_scheduleddeleteat")
   @@index([restoredAt], map: "ix_user_restoredat")
+  @@index([passwordResetToken], map: "ix_user_passwordresettoken")
+  @@index([passwordResetExpires], map: "ix_user_passwordresetexpires")
 }
 
 model RefreshToken {

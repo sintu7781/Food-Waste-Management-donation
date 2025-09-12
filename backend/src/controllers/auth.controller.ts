@@ -6,12 +6,19 @@ import bcrypt from "bcrypt";
 import { ApiResponse } from "../utils/ApiResponse";
 import jwt, { SignOptions, Secret } from "jsonwebtoken";
 import env from "../config/env";
-import { LoginInput, RegisterInput } from "../validation/user.schema";
+import {
+  forgetPasswordSchema,
+  LoginInput,
+  RegisterInput,
+} from "../validation/user.schema";
 import crypto from "crypto";
+import logger from "../utils/logger";
+import z from "zod";
+import { sendEmail } from "../services/email.service";
 
 const options = {
   httpOnly: true,
-  secure: env.nodeEnv === "devlopment",
+  secure: env.nodeEnv === "development",
   samesite: "strict",
   path: "/api/auth/refresh",
   maxAge: 30 * 24 * 60 * 60 * 1000,
@@ -40,7 +47,7 @@ const generateTokens = async (payload: TokenPayload) => {
 
     return { accessToken, refreshToken };
   } catch (error) {
-    console.error(
+    logger.error(
       `Error while generating access and refresh tokens !!! ${error}`
     );
     throw new ApiError(
@@ -70,6 +77,17 @@ const saveRefreshToken = async (refreshToken: string, userId: string) => {
   await db.model.refreshToken.create({
     data: { tokenId, tokenHash, userId, expiresAt },
   });
+};
+
+const getClientInfo = (req: Request) => {
+  const ip = (req.ip || req.connection.remoteAddress) ?? "";
+  const userAgent = req.get("User-Agent") || "Unknown device";
+
+  return {
+    ip,
+    userAgent,
+    timestamp: new Date().toISOString(),
+  };
 };
 
 const register = asyncHandler(async (req: Request, res: Response) => {
@@ -124,6 +142,20 @@ const register = asyncHandler(async (req: Request, res: Response) => {
     status: newUser.status,
     createdAt: newUser.createdAt,
   };
+
+  try {
+    await sendEmail({
+      to: email,
+      subject: "Welcome to Our App!",
+      template: "welcome",
+      context: {
+        name: username,
+        verificationLink: "https://yourapp.com/verify?token=abc123",
+      },
+    });
+  } catch (emailError) {
+    logger.error("Failed to send welcome email:", emailError);
+  }
 
   return res
     .status(201)
@@ -199,6 +231,30 @@ const login = asyncHandler(async (req: Request, res: Response) => {
     avatarUrl: user.avatarUrl,
   };
 
+  const clientInfo = getClientInfo(req);
+  const isNewDevice = await checkIfNewDevice(user.id, clientInfo);
+
+  if (isNewDevice) {
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "New Login Detected",
+        template: "new-login",
+        context: {
+          name: user.fullName || user.username,
+          device: clientInfo.userAgent,
+          location: clientInfo.ip,
+          timestamp: new Date().toLocaleString(),
+          changePasswordLink: `${env.clientUrl}/change-password`,
+          supportContact: env.supportEmail,
+        },
+      });
+      logger.info(`New login notification sent to: ${user.email}`);
+    } catch (emailError) {
+      logger.error("Failed to send new login notification:", emailError);
+    }
+  }
+
   return res
     .status(200)
     .cookie("refreshToken", refreshToken, options)
@@ -211,6 +267,20 @@ const login = asyncHandler(async (req: Request, res: Response) => {
       )
     );
 });
+
+const checkIfNewDevice = async (
+  userId: string,
+  clientInfo: any
+): Promise<boolean> => {
+  try {
+    // In a real implementation, you might store and check device fingerprints
+    // For simplicity, we'll just return true to always notify on login
+    return true;
+  } catch (error) {
+    logger.error("Error checking device:", error);
+    return true;
+  }
+};
 
 const logout = asyncHandler(async (req: Request, res: Response) => {
   const token = req.cookies.refreshToken;
@@ -237,6 +307,22 @@ const logoutAllDevices = asyncHandler(async (req: Request, res: Response) => {
   await db.model.refreshToken.deleteMany({
     where: { userId: req.user.id },
   });
+
+  try {
+    await sendEmail({
+      to: req.user.email,
+      subject: "Logged Out From All Devices",
+      template: "logout-all",
+      context: {
+        name: req.user.fullName || req.user.username,
+        timestamp: new Date().toLocaleString(),
+        supportContact: env.supportEmail,
+      },
+    });
+    logger.info(`Logout all notification sent to: ${req.user.email}`);
+  } catch (emailError) {
+    logger.error("Failed to send logout all notification:", emailError);
+  }
 
   return res
     .status(200)
@@ -321,4 +407,141 @@ const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
     );
 });
 
-export { register, login, logout, logoutAllDevices, refreshAccessToken };
+const forgetPassword = asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const { emailOrUsername } = forgetPasswordSchema.parse(req.body);
+
+    const identifierLower = emailOrUsername.toLowerCase();
+
+    const user = await db.model.user.findUnique({
+      where: {
+        OR: [
+          { emailLower: identifierLower },
+          { usernameLower: identifierLower },
+        ],
+      },
+      select: {
+        id: true,
+        publicId: true,
+        email: true,
+        username: true,
+        fullName: true,
+        status: true,
+        deleteAt: true,
+      },
+    });
+
+    if (!user) {
+      logger.info(
+        `Password reset requested for non-existent email or username: ${emailOrUsername}`
+      );
+      return res
+        .status(200)
+        .json(
+          new ApiResponse(
+            200,
+            {},
+            "If the email exists, password reset instructions have been sent"
+          )
+        );
+    }
+
+    if (user.status !== "ACTIVE" || user.deletedAt) {
+      logger.warn(
+        `Password reset attempt for inactive/deleted user: ${emailOrUsername}`
+      );
+      return res
+        .status(200)
+        .json(
+          new ApiResponse(
+            200,
+            {},
+            "If the email exists, password reset instructions have been sent"
+          )
+        );
+    }
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetTokenHash = crypto
+      .createHash("sha256")
+      .update(resetToken)
+      .digest("hex");
+    const resetTokenExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+    await db.model.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetToken: resetTokenHash,
+        passwordResetExpires: resetTokenExpires,
+        refreshTokens: {
+          deleteMany: {},
+        },
+      },
+    });
+
+    const resetUrl = `${env.clientUrl}/reset-password?token=${resetToken}&id=${user.publicId}`;
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Password Reset Request",
+        template: "password-reset",
+        context: {
+          name: user.fullName || "User",
+          resetUrl,
+          expiresIn: "1 hour",
+          supportEmail: env.supportEmail,
+        },
+      });
+
+      logger.info(`Password reset email sent to: ${user.email}`);
+    } catch (emailError: any) {
+      logger.error("Failed to send password reset email:", emailError);
+    }
+
+    return res
+      .status(200)
+      .json(
+        new ApiResponse(
+          200,
+          {},
+          "If the email exists, password reset instructions have been sent"
+        )
+      );
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      throw new ApiError(400, "Invalid email address");
+    }
+
+    logger.error("Forget password error:", error);
+    throw new ApiError(500, "Unable to process password reset request");
+  }
+});
+
+const sendPasswordResetSuccessEmail = async (email: string, name: string) => {
+  try {
+    await sendEmail({
+      to: email,
+      subject: "Password Reset Successful",
+      template: "password-reset-success",
+      context: {
+        name: name || "User",
+        timestamp: new Date().toLocaleString(),
+        supportContact: env.supportEmail,
+      },
+    });
+    logger.info(`Password reset success email sent to: ${email}`);
+  } catch (emailError) {
+    logger.error("Failed to send password reset success email:", emailError);
+  }
+};
+
+export {
+  register,
+  login,
+  logout,
+  logoutAllDevices,
+  refreshAccessToken,
+  forgetPassword,
+  sendPasswordResetSuccessEmail,
+};

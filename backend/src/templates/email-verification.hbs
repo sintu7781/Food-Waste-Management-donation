@@ -1,0 +1,94 @@
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Verify Your Email Address</title>
+    <style>
+      body { font-family: Arial, sans-serif; line-height: 1.6; color: #333;
+      margin: 0; padding: 0; } .container { max-width: 600px; margin: 0 auto;
+      padding: 20px; } .header { background: linear-gradient(135deg, #fd7e14,
+      #e8610d); color: white; padding: 30px; text-align: center; border-radius:
+      10px 10px 0 0; } .content { background: #f9f9f9; padding: 30px;
+      border-radius: 0 0 10px 10px; } .footer { background: #333; color: white;
+      padding: 20px; text-align: center; font-size: 12px; margin-top: 20px;
+      border-radius: 0 0 10px 10px; } .button { background: #fd7e14; color:
+      white; padding: 15px 30px; text-decoration: none; border-radius: 5px;
+      display: inline-block; font-weight: bold; margin: 20px 0; } .button:hover
+      { background: #e8610d; } .warning { background: #fff3cd; border: 1px solid
+      #ffeaa7; padding: 15px; border-radius: 5px; margin: 20px 0; color:
+      #856404; } .benefits { margin: 20px 0; } .benefit { background: white;
+      padding: 15px; margin: 10px 0; border-radius: 5px; border-left: 4px solid
+      #fd7e14; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>Verify Your Email Address</h1>
+        <p>One last step to complete your registration</p>
+      </div>
+
+      <div class="content">
+        <h2>Hello {{name}},</h2>
+        <p>Thank you for signing up for
+          {{appName}}! To complete your registration and access all features,
+          please verify your email address.</p>
+
+        <div class="warning">
+          <strong>⏰ Verification Required</strong>
+          <p>This verification link will expire in
+            <span
+              style="color: #dc3545; font-weight: bold;"
+            >{{expiryTime}}</span>. Please verify your email soon.</p>
+        </div>
+
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="{{verificationUrl}}" class="button">Verify Email Address</a>
+        </div>
+
+        <p style="text-align: center; color: #666; font-size: 14px;">
+          Or copy this link to your browser:<br />
+          <span
+            style="word-break: break-all; color: #007bff;"
+          >{{verificationUrl}}</span>
+        </p>
+
+        <div class="benefits">
+          <h3 style="color: #fd7e14;">Why Verify Your Email?</h3>
+
+          <div class="benefit">
+            <strong>🔐 Secure Account Access</strong>
+            <p>Ensure only you can access and control your account</p>
+          </div>
+
+          <div class="benefit">
+            <strong>📧 Important Notifications</strong>
+            <p>Receive critical security alerts and account updates</p>
+          </div>
+
+          <div class="benefit">
+            <strong>🔄 Password Recovery</strong>
+            <p>Reset your password if you ever forget it</p>
+          </div>
+        </div>
+
+        <div
+          style="background: #e3f2fd; padding: 15px; border-radius: 5px; margin: 20px 0;"
+        >
+          <p style="margin: 0; color: #666;">
+            <strong>Need help?</strong>
+            If you're having trouble verifying your email, contact our support
+            team at
+            <a href="mailto:{{supportEmail}}">{{supportEmail}}</a>
+          </p>
+        </div>
+      </div>
+
+      <div class="footer">
+        <p>© {{currentYear}} {{appName}}. All rights reserved.</p>
+        <p>This is an automated verification message, please do not reply to
+          this email.</p>
+      </div>
+    </div>
+  </body>
+</html>
