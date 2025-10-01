@@ -47,15 +47,37 @@ export const loginSchema = z.object({
 });
 
 export const restoreAccountSchema = z.object({
-  emailOrUsername: z.string().min(1, "Email or username is required"),
+  emailOrUsername: z.union([
+    z.email(),
+    z
+      .string()
+      .min(3)
+      .max(32)
+      .regex(/^[a-zA-Z0-9_]+$/),
+  ]),
 });
 
 export const forgetPasswordSchema = z.object({
   emailOrUsername: z.email("Invalid email address").trim().toLowerCase(),
 });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required"),
+    newPassword: z.string().min(8, "Password must be at least 8 characters"),
+    confirmPassword: z.string().min(1, "Password confirmation is required"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords don't match",
+    path: ["confirmPassword"],
+  });
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export type RestoreAccountInput = z.infer<typeof restoreAccountSchema>;
+
+export type ForgetPasswordInput = z.infer<typeof forgetPasswordSchema>;
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

@@ -4,8 +4,24 @@ import { db } from "../lib/prisma";
 import { ApiResponse } from "../utils/ApiResponse";
 import { ApiError } from "../utils/ApiError";
 import { z } from "zod";
-import { restoreAccountSchema } from "../validation/user.schema";
+import {
+  ChangePasswordInput,
+  changePasswordSchema,
+  restoreAccountSchema,
+  RestoreAccountInput,
+} from "../validation/user.schema";
 import logger from "../utils/logger";
+import bcrypt from "bcrypt";
+import { sendEmail } from "../services/email.service";
+import env from "../config/env";
+
+const options = {
+  httpOnly: true,
+  secure: env.nodeEnv === "development",
+  samesite: "strict",
+  path: "/api/auth/refresh",
+  maxAge: 30 * 24 * 60 * 60 * 1000,
+};
 
 const userIdSchema = z.cuid();
 
@@ -268,7 +284,105 @@ const updateAccountDetails = asyncHandler(
   }
 );
 
-const changePassword = asyncHandler(async (req: Request, rers: Response) => {});
+const changePassword = asyncHandler(async (req: Request, res: Response) => {
+  const result = changePasswordSchema.safeParse(req.body);
+
+  if (!result.success) {
+    const errorMessages = result.error.issues
+      .map((issue) => issue.message)
+      .join(", ");
+    throw new ApiError(400, errorMessages);
+  }
+
+  const { currentPassword, newPassword, confirmPassword }: ChangePasswordInput =
+    result.data;
+
+  if (newPassword !== confirmPassword) {
+    throw new ApiError(
+      400,
+      "New password and confirm password don't match! Please enter correct password"
+    );
+  }
+
+  if (!req.user) {
+    throw new ApiError(401, "Not authenticated");
+  }
+
+  const userId = req.user.id;
+
+  const user = await db.model.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      passwordHash: true,
+      email: true,
+      username: true,
+      fullName: true,
+    },
+  });
+
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+
+  const isCurrentPasswordValid = await bcrypt.compare(
+    currentPassword,
+    user.passwordHash
+  );
+
+  if (!isCurrentPasswordValid) {
+    throw new ApiError(401, "Current password is incorrect");
+  }
+
+  if (newPassword === currentPassword) {
+    throw new ApiError(
+      400,
+      "New password must be different from current password"
+    );
+  }
+
+  const salt = await bcrypt.genSalt(12);
+  const newHashedPassword = await bcrypt.hash(newPassword, salt);
+
+  await db.model.user.update({
+    where: { id: userId },
+    data: {
+      passwordHash: newHashedPassword,
+      passwordResetToken: null,
+      passwordResetExpires: null,
+      refreshTokens: {
+        deleteMany: {},
+      },
+    },
+  });
+
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: "Password Changed Successfully",
+      template: "password-change-success",
+      context: {
+        name: user.fullName || user.username,
+        timestamp: new Date().toLocaleString(),
+        supportEmail: env.supportEmail,
+      },
+    });
+    logger.info(`Password change success email sent to: ${user.email}`);
+  } catch (emailError: any) {
+    logger.error("Failed to send password change success email:", emailError);
+  }
+
+  return res
+    .status(200)
+    .clearCookie("refreshToken", options)
+    .json(
+      new ApiResponse(
+        200,
+        {},
+        "Password changed successfully. Please login again."
+      )
+    );
+});
 
 const deleteUser = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.id;
@@ -308,7 +422,16 @@ const getUserStats = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const restoreAccount = asyncHandler(async (req: Request, res: Response) => {
-  const { emailOrUsername } = restoreAccountSchema.parse(req.body);
+  const result = restoreAccountSchema.safeParse(req.body);
+
+  if (!result.success) {
+    const errorMessages = result.error.issues
+      .map((issue) => issue.message)
+      .join(", ");
+    throw new ApiError(400, errorMessages);
+  }
+
+  const { emailOrUsername }: RestoreAccountInput = result.data;
   const identifierLower = emailOrUsername.toLowerCase();
 
   const user = await db.model.user.findFirstWithDeleted({
@@ -444,6 +567,7 @@ export {
   getUsers,
   getUserById,
   updateAccountDetails,
+  changePassword,
   deleteUser,
   getUserStats,
   restoreAccount,

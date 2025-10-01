@@ -7,9 +7,12 @@ import { ApiResponse } from "../utils/ApiResponse";
 import jwt, { SignOptions, Secret } from "jsonwebtoken";
 import env from "../config/env";
 import {
+  ForgetPasswordInput,
   forgetPasswordSchema,
   LoginInput,
+  loginSchema,
   RegisterInput,
+  registerSchema,
 } from "../validation/user.schema";
 import crypto from "crypto";
 import logger from "../utils/logger";
@@ -91,7 +94,16 @@ const getClientInfo = (req: Request) => {
 };
 
 const register = asyncHandler(async (req: Request, res: Response) => {
-  const { username, email, password }: RegisterInput = req.body;
+  const result = registerSchema.safeParse(req.body);
+
+  if (!result.success) {
+    const errorMessages = result.error.issues
+      .map((issue) => issue.message)
+      .join(", ");
+    throw new ApiError(400, errorMessages);
+  }
+
+  const { username, email, password }: RegisterInput = result.data;
 
   if (!username || !email || !password) {
     throw new ApiError(400, "All fields are required");
@@ -163,7 +175,16 @@ const register = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const login = asyncHandler(async (req: Request, res: Response) => {
-  const { emailOrUsername, password }: LoginInput = req.body;
+  const result = loginSchema.safeParse(req.body);
+
+  if (!result.success) {
+    const errorMessages = result.error.issues
+      .map((issue) => issue.message)
+      .join(", ");
+    throw new ApiError(400, errorMessages);
+  }
+
+  const { emailOrUsername, password }: LoginInput = result.data;
 
   if (!emailOrUsername || !password) {
     throw new ApiError(400, "Email/Username and password required");
@@ -409,7 +430,16 @@ const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
 
 const forgetPassword = asyncHandler(async (req: Request, res: Response) => {
   try {
-    const { emailOrUsername } = forgetPasswordSchema.parse(req.body);
+    const result = forgetPasswordSchema.safeParse(req.body);
+
+    if (!result.success) {
+      const errorMessages = result.error.issues
+        .map((issue) => issue.message)
+        .join(", ");
+      throw new ApiError(400, errorMessages);
+    }
+
+    const { emailOrUsername }: ForgetPasswordInput = result.data;
 
     const identifierLower = emailOrUsername.toLowerCase();
 
@@ -518,24 +548,6 @@ const forgetPassword = asyncHandler(async (req: Request, res: Response) => {
   }
 });
 
-const sendPasswordResetSuccessEmail = async (email: string, name: string) => {
-  try {
-    await sendEmail({
-      to: email,
-      subject: "Password Reset Successful",
-      template: "password-reset-success",
-      context: {
-        name: name || "User",
-        timestamp: new Date().toLocaleString(),
-        supportContact: env.supportEmail,
-      },
-    });
-    logger.info(`Password reset success email sent to: ${email}`);
-  } catch (emailError) {
-    logger.error("Failed to send password reset success email:", emailError);
-  }
-};
-
 export {
   register,
   login,
@@ -543,5 +555,4 @@ export {
   logoutAllDevices,
   refreshAccessToken,
   forgetPassword,
-  sendPasswordResetSuccessEmail,
 };

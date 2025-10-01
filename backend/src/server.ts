@@ -35,8 +35,14 @@ async function startServer() {
     const events = userEvents.eventNames();
     logger.info("📋 Registered events:", events);
 
-    await emailService.verifyConnection();
-    logger.info("✅ Email service connected successfully");
+    emailService
+      .verifyConnection()
+      .then(() => {
+        logger.info("✅ Email service ready");
+      })
+      .catch((err) => {
+        logger.warn("⚠️ Email service not ready:", err.message);
+      });
 
     await connectDB();
     logger.info("✅ Database connected successfully");

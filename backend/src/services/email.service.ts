@@ -64,21 +64,24 @@ class EmailService {
     });
 
     // Array helpers
-    handlebars.registerHelper("each", function (context: any[], options: any) {
-      if (!context || context.length === 0) {
-        return options.inverse(this);
+    handlebars.registerHelper(
+      "each",
+      function (this: any, context: any[], options: any) {
+        if (!context || context.length === 0) {
+          return options.inverse(this);
+        }
+        return context
+          .map((item, index) => {
+            return options.fn({
+              ...item,
+              index: index,
+              first: index === 0,
+              last: index === context.length - 1,
+            });
+          })
+          .join("");
       }
-      return context
-        .map((item, index) => {
-          return options.fn({
-            ...item,
-            index: index,
-            first: index === 0,
-            last: index === context.length - 1,
-          });
-        })
-        .join("");
-    });
+    );
 
     // Date helpers
     handlebars.registerHelper(
@@ -104,17 +107,20 @@ class EmailService {
     );
 
     // Conditional helpers
-    handlebars.registerHelper("if", function (condition: any, options: any) {
-      if (condition) {
-        return options.fn(this);
-      } else {
-        return options.inverse(this);
+    handlebars.registerHelper(
+      "if",
+      function (this: any, condition: any, options: any) {
+        if (condition) {
+          return options.fn(this);
+        } else {
+          return options.inverse(this);
+        }
       }
-    });
+    );
 
     handlebars.registerHelper(
       "unless",
-      function (condition: any, options: any) {
+      function (this: any, condition: any, options: any) {
         if (!condition) {
           return options.fn(this);
         } else {
@@ -124,44 +130,71 @@ class EmailService {
     );
   }
 
-  private initializeTransporter() {
-    if (env.nodeEnv === "production") {
-      if (!env.smtpHost || !env.smtpUser || !env.smtpPass) {
-        throw new Error(
-          "SMTP configuration missing for production environment"
-        );
+  private async initializeTransporter() {
+    try {
+      if (env.nodeEnv === "production") {
+        if (!env.smtpHost || !env.smtpUser || !env.smtpPass) {
+          throw new Error(
+            "SMTP configuration missing for production environment"
+          );
+        }
+
+        // Convert port to number and handle secure flag
+        const port = env.smtpPort ? parseInt(env.smtpPort) : 587;
+        const secure = env.smtpSecure === "true";
+
+        this.transporter = nodemailer.createTransport({
+          host: env.smtpHost,
+          port: port,
+          secure: secure,
+          auth: {
+            user: env.smtpUser,
+            pass: env.smtpPass,
+          },
+          pool: true,
+          maxConnections: 5,
+          maxMessages: 100,
+          connectionTimeout: 10000,
+          greetingTimeout: 10000,
+          socketTimeout: 10000,
+        });
+
+        await this.transporter.verify();
+        logger.info("✅ Production SMTP transporter initialized");
+      } else {
+        // Development: Use Ethereal email test account
+        const testAccount = await nodemailer.createTestAccount();
+        this.transporter = nodemailer.createTransport({
+          host: "smtp.ethereal.email",
+          port: 587,
+          secure: false,
+          auth: {
+            user: testAccount.user,
+            pass: testAccount.pass,
+          },
+        });
+        logger.info("✅ Ethereal test transporter initialized");
+        logger.info(`👉 Preview emails at: https://ethereal.email`);
       }
+    } catch (error) {
+      logger.error(
+        "❌ Failed to initialize SMTP transporter, falling back to Ethereal:",
+        error
+      );
 
-      // Convert port to number and handle secure flag
-      const port = env.smtpPort ? parseInt(env.smtpPort) : 587;
-      const secure = env.smtpSecure === "true";
-
-      this.transporter = nodemailer.createTransport({
-        host: env.smtpHost,
-        port: port,
-        secure: secure,
-        auth: {
-          user: env.smtpUser,
-          pass: env.smtpPass,
-        },
-        pool: true,
-        maxConnections: 5,
-        maxMessages: 100,
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 10000,
-      });
-    } else {
-      // Development: Use Ethereal email test account
+      // Always fallback to Ethereal so dev server never crashes
+      const testAccount = await nodemailer.createTestAccount();
       this.transporter = nodemailer.createTransport({
         host: "smtp.ethereal.email",
         port: 587,
         secure: false,
         auth: {
-          user: env.etherealUser || "test@ethereal.email",
-          pass: env.etherealPass || "test-password",
+          user: testAccount.user,
+          pass: testAccount.pass,
         },
       });
+
+      logger.info("✅ Fallback Ethereal transporter initialized");
     }
   }
 

@@ -33,7 +33,7 @@ export const passwordResetLimiter = rateLimit({
 
 export const emailRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Max 5 emails per IP per 15 minutes
+  max: 5,
   message: 'Too many email requests, please try again later',
   standardHeaders: true,
   legacyHeaders: false,
@@ -43,5 +43,4 @@ export const emailRateLimiter = rateLimit({
       retryAfter: '15 minutes'
     });
   }
-});
 });
