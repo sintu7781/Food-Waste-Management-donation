@@ -35,6 +35,8 @@ async function startServer() {
     const events = userEvents.eventNames();
     logger.info("📋 Registered events:", events);
 
+    await emailService.initialize();
+
     emailService
       .verifyConnection()
       .then(() => {

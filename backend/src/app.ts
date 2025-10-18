@@ -31,10 +31,13 @@ app.get("/health", (req, res) => {
 
 import authRoute from "./routes/auth.route";
 import userRoute from "./routes/user.route";
+import foodRouter from "./routes/food.route";
 
 app.use("/api/auth", authRoute);
 
 app.use("/api/users", userRoute);
+
+app.use("/api/foods", foodRouter);
 
 app.use(errorHandler);
 
