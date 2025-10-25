@@ -55,7 +55,7 @@ const authenticateUser = asyncHandler(
         throw new ApiError(401, "User not found or deleted");
       }
 
-      if (user.status !== "PENDING") {
+      if (user.status !== "ACTIVE") {
         throw new ApiError(403, "Account is not active");
       }
 
