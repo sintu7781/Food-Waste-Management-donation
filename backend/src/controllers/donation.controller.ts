@@ -4,6 +4,7 @@ import { ApiError } from "../utils/ApiError";
 import { db } from "../lib/prisma";
 import { ApiResponse } from "../utils/ApiResponse";
 import { DonationStatus, Prisma } from "@prisma/client";
+import { createNotification } from "./notification.controller";
 
 const createDonation = asyncHandler(async (req: Request, res: Response) => {
   const { ngoId: providedNgoId, foods } = req.body;
@@ -80,6 +81,18 @@ const createDonation = asyncHandler(async (req: Request, res: Response) => {
       return newDonation;
     }
   );
+
+  await createNotification(
+    donorId!,
+    `Your donation ${donation.id} has been created and is pending approval.`
+  );
+
+  if (ngoId) {
+    await createNotification(
+      ngoId,
+      `A new donation ${donation.id} has been made and is awaiting your review.`
+    );
+  }
 
   return res
     .status(201)
@@ -239,6 +252,31 @@ const updateDonation = asyncHandler(async (req: Request, res: Response) => {
     },
   });
 
+  if (status === "ACCEPTED") {
+    await createNotification(
+      donation.donorId,
+      `Your donation ${id} has been accepted by ${donation.ngo?.name || "NGO"}.`
+    );
+  } else if (status === "REJECTED") {
+    await createNotification(
+      donation.donorId,
+      `Your donation ${id} has been rejected by ${
+        donation.ngo?.name || "the NGO"
+      }.`
+    );
+  } else if (status === "CANCELLED") {
+    if (donation.ngoId)
+      await createNotification(
+        donation.ngoId,
+        `Donation ${id} has been cancelled by the donor.`
+      );
+  } else if (status === "COMPLETED") {
+    await createNotification(
+      donation.donorId,
+      `Your donation ${id} has been marked as completed.`
+    );
+  }
+
   return res
     .status(200)
     .json(
@@ -265,6 +303,11 @@ const deleteDonation = asyncHandler(async (req: Request, res: Response) => {
       action: `Soft deleted donation ${id}`,
     },
   });
+
+  await createNotification(
+    donation.donorId,
+    `Your donation ${id} has been deleted by admin.`
+  );
 
   return res
     .status(200)
@@ -298,6 +341,11 @@ const restoreDontion = asyncHandler(async (req: Request, res: Response) => {
       action: `Restored donation ${id}`,
     },
   });
+
+  await createNotification(
+    donation.donorId,
+    `Your donation ${id} has been restored by admin.`
+  );
 
   return res
     .status(200)
