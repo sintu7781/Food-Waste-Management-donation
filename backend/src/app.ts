@@ -33,6 +33,10 @@ import authRoute from "./routes/auth.route";
 import userRoute from "./routes/user.route";
 import foodRoute from "./routes/food.route";
 import donationRoute from "./routes/donation.route";
+import ngoRoute from "./routes/ngo.route";
+import organizationRoute from "./routes/organization.route";
+import deliveryRoute from "./routes/delivery.route";
+import notificationRoute from "./routes/notification.route";
 
 app.use("/api/auth", authRoute);
 
@@ -41,6 +45,14 @@ app.use("/api/users", userRoute);
 app.use("/api/foods", foodRoute);
 
 app.use("/api/donations", donationRoute);
+
+app.use("/api/ngos", ngoRoute);
+
+app.use("/api/organizations", organizationRoute);
+
+app.use("/api/deliveries", deliveryRoute);
+
+app.use("/api/notifications", notificationRoute);
 
 app.use(errorHandler);
 
