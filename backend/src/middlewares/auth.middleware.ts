@@ -12,7 +12,7 @@ const authenticateUser = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const authHeader = req.headers.authorization;
-      console.log(authHeader);
+
       const accessToken = authHeader?.startsWith("Bearer ")
         ? authHeader.split(" ")[1]
         : null;

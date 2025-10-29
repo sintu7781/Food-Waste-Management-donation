@@ -21,9 +21,9 @@ import { sendEmail } from "../services/email.service";
 
 const options = {
   httpOnly: true,
-  secure: env.nodeEnv === "development",
+  secure: env.nodeEnv === "production",
   samesite: "strict",
-  path: "/api/auth/refresh",
+  path: "/",
   maxAge: 30 * 24 * 60 * 60 * 1000,
 };
 
@@ -424,7 +424,7 @@ const refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
     .status(200)
     .cookie("refreshToken", newRefreshToken, options)
     .json(
-      new ApiResponse(200, accessToken, "Access token refresh successfully")
+      new ApiResponse(200, { accessToken }, "Access token refresh successfully")
     );
 });
 

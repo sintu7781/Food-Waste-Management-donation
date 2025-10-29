@@ -31,8 +31,8 @@ const env = envSchema.parse({
   port: process.env.PORT,
   accessTokenSecret: process.env.ACCESS_TOKEN_SECRET,
   refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET,
-  accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN,
-  refreshTokenExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN,
+  accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRY,
+  refreshTokenExpiresIn: process.env.REFRESH_TOKEN_EXPIRY,
   clientUrl: process.env.CLIENT_URL,
   supportEmail: process.env.SUPPORT_EMAIL,
 
